@@ -1,0 +1,49 @@
+services:
+  server:
+    image: "docker.io/openwrt/asu:latest"
+    build:
+      context: .
+      dockerfile: Containerfile
+    restart: unless-stopped
+    command: uv run uvicorn --host 0.0.0.0 --reload --reload-include asu.toml asu.main:app
+    environment:
+      REDIS_URL: "redis://redis:6379/0"
+    volumes:
+      - ./asu.toml:/app/asu.toml:ro
+      - ./public/store:/public/store:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      - redis
+
+  worker:
+    image: "docker.io/openwrt/asu:latest"
+    build:
+      context: .
+      dockerfile: Containerfile
+    restart: unless-stopped
+    command: uv run rqworker --logging_level INFO
+    environment:
+      REDIS_URL: "redis://redis:6379/0"
+    volumes:
+      - ./asu.toml:/app/asu.toml:ro
+      - ./public:/public:rw
+      - ./podman.sock:/var/podman.sock:rw
+    depends_on:
+      - redis
+
+  redis:
+    image: "docker.io/redis/redis-stack-server"
+    restart: unless-stopped
+    volumes:
+      - ./redis-data:/data/:rw
+
+  # Optional: caching proxy for upstream package downloads.
+  # Enable with: podman-compose -f podman-compose.yml -f podman-compose.cache.yml up -d
+  # and set cache_url = "http://cache" in asu.toml.
+
+networks:
+  # Isolated network for build containers. Has internet access but
+  # cannot reach Redis or other compose services.
+  asu-build:
+    external: true

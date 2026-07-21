@@ -1,0 +1,51 @@
+services:
+  server:
+    image: "openwrt-asu:latest"
+    container_name: openwrt-asu-server
+    restart: unless-stopped
+    command: uv run uvicorn --host 0.0.0.0 --port 8000 asu.main:app
+    environment:
+      - REDIS_URL=redis://10.13.0.197:6379/0
+    volumes:
+      - ./config/asu.toml:/app/asu.toml:ro
+      - ./data/store:/public/store:ro
+      - ./logs:/app/logs:rw
+    ports:
+      - "8000:8000"
+    networks:
+      ipvlan13:
+        ipv4_address: 10.13.0.195
+    depends_on:
+      - redis
+
+  worker:
+    image: "openwrt-asu:latest"
+    container_name: openwrt-asu-worker
+    restart: unless-stopped
+    command: uv run rqworker --logging_level INFO
+    environment:
+      - REDIS_URL=redis://10.13.0.197:6379/0
+    volumes:
+      - ./config/asu.toml:/app/asu.toml:ro
+      - ./data:/public:rw
+      - ./logs:/app/logs:rw
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+    networks:
+      ipvlan13:
+        ipv4_address: 10.13.0.196
+    depends_on:
+      - redis
+
+  redis:
+    image: "redis:alpine"
+    container_name: openwrt-asu-redis
+    restart: unless-stopped
+    volumes:
+      - ./data/redis:/data:rw
+    networks:
+      ipvlan13:
+        ipv4_address: 10.13.0.197
+
+networks:
+  ipvlan13:
+    external: true
