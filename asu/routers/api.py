@@ -1,3 +1,4 @@
+import json
 import logging
 from typing import Union
 
@@ -37,12 +38,17 @@ def get_distros() -> list:
 def api_v1_revision(
     version: str, target: str, subtarget: str, response: Response, request: Request
 ):
-    import json
-    from pathlib import Path
-    local_profiles = Path("/public/store/targets") / target / subtarget / "profiles.json"
-    if local_profiles.exists():
+    local_profiles = (
+        settings.public_path
+        / "store"
+        / "targets"
+        / target
+        / subtarget
+        / "profiles.json"
+    )
+    if local_profiles.is_file():
         try:
-            with open(local_profiles, "r") as f:
+            with open(local_profiles) as f:
                 data = json.load(f)
                 if "version_code" in data:
                     return {"revision": data["version_code"]}
